@@ -5,9 +5,23 @@
 #include <ctype.h>
 #include <errno.h>
 
+
+// defines /
+
+#define CTRL_KEY(k) ((k) & 0x1f)
+
+
+
+
+
 struct termios orig_termios;
 
 void die(const char *s){
+
+    //clearing screen before exit
+    write(STDOUT_FILENO, "\x1b[2J", 4);
+    write(STDOUT_FILENO, "\x1b[H", 3);
+
 
     perror(s);
     exit(1);
@@ -51,30 +65,72 @@ void enableRawMode() {
 }
 
 
+char editorReadKey(){
+
+    int nread;
+    char c;
+    while((nread = read(STDIN_FILENO, &c, 1)) != 1){
+
+        if(nread == -1 && errno != EAGAIN){
+            die("read");
+        }
+
+    }
+    
+    return c;
+
+}
+
+void editorDrawRows(){
+
+    int y;
+    for(y = 0; y < 24; y++){
+        write(STDOUT_FILENO, "~\r\n", 3);
+    }
+
+}
+
+void editorRefreshScreen(){
+
+    write(STDOUT_FILENO, "\x1b[2J", 4);
+    write(STDOUT_FILENO, "\x1b[H", 3);
+
+    editorDrawRows();
+
+    write(STDOUT_FILENO, "\x1b[H", 3);
+
+}
+
+
+void editorProcessKeyPress(){
+
+    char c = editorReadKey();
+
+
+    switch(c){
+
+        case CTRL_KEY('q'):
+
+            //clearing screen before exit
+            write(STDOUT_FILENO, "\x1b[2J", 4);
+            write(STDOUT_FILENO, "\x1b[H", 3);
+
+            exit(0);
+            break;
+
+    }
+
+}
+
+
 int main(){
 
     enableRawMode();
 
     while (1)
     {
-        char c = '\0';
-        if(read(STDIN_FILENO, &c, 1) == -1 && errno != EAGAIN){
-            die("read");
-        }
-
-        if(iscntrl(c))
-        {
-            printf("%d\r\n", c);
-        }
-        else
-        {
-            printf("%d('%c)\r\n", c, c);
-        }
-        
-        if(c == 'q'){
-            break;
-        }
-
+        editorRefreshScreen();
+        editorProcessKeyPress();
 
     }
 
